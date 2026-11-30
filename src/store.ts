@@ -2,13 +2,43 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { type Event, type Page, type Screen, type Type, type Version, validate } from "./page.ts";
 import { type Board, type Op, type Writer, apply, emptyBoard } from "./board.ts";
 
 export const home = process.env.ARTTI_HOME ?? join(homedir(), ".artti");
+
+/** The same page or screen can be edited by separate CLI and server processes.
+ * SQLite's file lock is released by the OS if a writer exits mid-update. No page data lives in it. */
+function withWriter<T>(dir: string, change: () => T): T {
+  mkdirSync(dir, { recursive: true });
+  const lock = new DatabaseSync(join(dir, ".writer.sqlite"));
+  try {
+    lock.exec("PRAGMA busy_timeout = 10000; BEGIN IMMEDIATE");
+    return change();
+  } finally {
+    lock.close();
+  }
+}
+
+function replace(path: string, text: string) {
+  const tmp = path + "." + randomBytes(8).toString("hex") + ".tmp";
+  const fd = openSync(tmp, "wx");
+  try {
+    try {
+      writeFileSync(fd, text);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(tmp, path);
+  } finally {
+    rmSync(tmp, { force: true });
+  }
+}
 
 /** The repository root holding `dir`, or `dir` itself outside a repository. */
 export function projectRoot(dir = process.cwd()) {
@@ -34,9 +64,11 @@ export function projects(): string[] {
 }
 
 export function remember(root: string) {
-  mkdirSync(home, { recursive: true });
-  const known = json<string[]>(join(home, "projects.json"), []);
-  if (!known.includes(root)) writeFileSync(join(home, "projects.json"), JSON.stringify([...known, root], null, 2));
+  withWriter(home, () => {
+    const path = join(home, "projects.json");
+    const known: string[] = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : [];
+    if (!known.includes(root)) replace(path, JSON.stringify([...known, root], null, 2));
+  });
 }
 
 export const pagesDir = (root: string) => join(root, ".artti");
@@ -76,9 +108,12 @@ export function append(root: string, slug: string, event: Omit<Event, "id" | "at
 }
 
 export function update(root: string, slug: string, change: (page: Page) => Page) {
-  const path = join(pagesDir(root), safe(slug), "page.json");
-  const page = change(validate(JSON.parse(readFileSync(path, "utf8"))));
-  writeFileSync(path, JSON.stringify({ ...page, updated: Date.now() }, null, 2) + "\n");
+  const dir = join(pagesDir(root), safe(slug));
+  withWriter(join(dir, "assets"), () => {
+    const path = join(dir, "page.json");
+    const page = change(validate(JSON.parse(readFileSync(path, "utf8"))));
+    replace(path, JSON.stringify({ ...page, updated: Date.now() }, null, 2) + "\n");
+  });
 }
 
 /** A new page directory named `MMDD-title`, unique within the project. */
@@ -90,11 +125,17 @@ export function create(root: string, type: Type, title: string, body: Record<str
   const day = String(now.getMonth() + 1).padStart(2, "0") + String(now.getDate()).padStart(2, "0");
   const base = `${day}-${title.trim().replace(/[\s/\\:*?"<>|]+/gu, "-").slice(0, 60)}`;
   let slug = base;
-  for (let n = 2; existsSync(join(dir, slug)); n++) slug = `${base}-${n}`;
+  for (let n = 2; ; n++) {
+    try { mkdirSync(join(dir, slug)); break; }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      slug = `${base}-${n}`;
+    }
+  }
   mkdirSync(join(dir, slug, "assets"), { recursive: true });
   const page = validate({ ...body, type, title: title.trim(), status: "open", created: Date.now(), updated: Date.now() });
-  writeFileSync(join(dir, slug, "page.json"), JSON.stringify(page, null, 2) + "\n");
   writeFileSync(join(dir, slug, "feedback.jsonl"), "");
+  replace(join(dir, slug, "page.json"), JSON.stringify(page, null, 2) + "\n");
   remember(root);
   return { slug, dir: join(dir, slug) };
 }
@@ -136,19 +177,28 @@ export function shot(root: string, id: string, file: string, details: { title?: 
   if (!/^[\p{L}\p{N}_-]+$/u.test(id)) throw new Error(`a screen id is letters, digits, - and _: ${id}`);
   ignoreAssets(root);
   const dir = join(screensDir(root), id);
-  mkdirSync(join(dir, "assets"), { recursive: true });
-  const current = screen(root, id) ?? { id, title: details.title ?? id, versions: [] };
-  const n = (current.versions.at(-1)?.n ?? 0) + 1;
-  const image = `screens/${id}/assets/${n}${extname(file).toLowerCase() || ".png"}`;
-  copyFileSync(file, join(pagesDir(root), image));
   // An older capture added later was not taken at today's commit.
   let commit: string | undefined;
   if (details.at === undefined) try {
     commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   } catch {}
-  const version: Version = { n, image, at: details.at ?? Date.now(), ...details.label ? { label: details.label } : {}, ...commit ? { commit } : {}, ...details.note ? { note: details.note } : {} };
-  const next: Screen = { ...current, title: details.title ?? current.title, versions: [...current.versions, version] };
-  writeFileSync(join(dir, "screen.json"), JSON.stringify(next, null, 2) + "\n");
+  const version = withWriter(join(dir, "assets"), () => {
+    const path = join(dir, "screen.json");
+    const current: Screen = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : { id, title: details.title ?? id, versions: [] };
+    const n = (current.versions.at(-1)?.n ?? 0) + 1;
+    const image = `screens/${id}/assets/${n}${extname(file).toLowerCase() || ".png"}`;
+    const asset = join(pagesDir(root), image);
+    copyFileSync(file, asset);
+    const version: Version = { n, image, at: details.at ?? Date.now(), ...details.label ? { label: details.label } : {}, ...commit ? { commit } : {}, ...details.note ? { note: details.note } : {} };
+    const next: Screen = { ...current, title: details.title ?? current.title, versions: [...current.versions, version] };
+    try {
+      replace(path, JSON.stringify(next, null, 2) + "\n");
+    } catch (error) {
+      rmSync(asset, { force: true });
+      throw error;
+    }
+    return version;
+  });
   remember(root);
   return version;
 }
@@ -173,8 +223,7 @@ export function write(root: string, slug: string, ops: Op[], by: Writer) {
   if (read(root, slug).page.type !== "whiteboard") throw new Error(`${slug} is not a whiteboard`);
   const next = apply(board(root, slug), ops, by);
   const path = boardPath(root, slug);
-  writeFileSync(path + ".tmp", JSON.stringify(next));
-  renameSync(path + ".tmp", path);
+  replace(path, JSON.stringify(next));
   return next;
 }
 
