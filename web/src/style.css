@@ -228,6 +228,11 @@ p { margin: 0; }
 .screen-row .row-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
 .screen-row h3 { margin: 0; font-size: 20px; }
 .versions { display: flex; align-items: flex-start; gap: 20px; }
+.columns { display: grid; column-gap: 48px; row-gap: 72px; justify-content: start; }
+.screen-row.aligned { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: start; }
+.screen-row.aligned .row-head { grid-column: 1 / -1; }
+.unshot { padding: 0 2px; font-size: 15px; }
+.unshot p { margin-top: 10px; font-size: 14px; }
 .arrow { align-self: center; color: var(--faint); font-size: 28px; padding-top: 30px; }
 .badge.now { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .sticky b { display: block; margin-bottom: 4px; }

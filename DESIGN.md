@@ -28,4 +28,5 @@ Max's verdicts on artti's own interface, newest last.
 
 - **Shown:** the same page, where "Mac 对话" ran v1 改前 → v2 做了几秒 and "Mac 点开最后一条", captured only after the change, showed that same code as v1.
 - **Rejected:** "我会默认觉得 v1 就是旧的 v2 就是新的 … 但是你这里 v1 又 == 上面的 v2". Numbering each screen's captures on its own makes one number mean different code a row apart.
-- **Now:** a page numbers versions by the code they show (commit and label), oldest first, across all its screens; a screen first captured after the change starts at v2.
+- **Then:** numbering by code still left that v2 in the v1 place; Max: "我觉得一个 v 就有对应的一列". The eye reads place before the label.
+- **Now:** a verify page numbers versions by the code they show (commit and label), oldest first, across all its screens, and gives each its own column on every row; a screen not captured at a version leaves that place with "这一版没截这个画面". The project's screen library keeps each screen's own history, compact.

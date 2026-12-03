@@ -381,46 +381,55 @@ export function RoundBar({ ctx, progress, ready }: { ctx: Ctx; progress: string;
 /** The code a capture shows: its commit, and its label, which tells apart captures of uncommitted work at one commit. */
 const codeOf = (version: Version) => `${version.commit ?? ""}\n${version.label ?? ""}`;
 
-/**
- * Numbers a page's versions by the code they show, oldest first, so one number means one version of the code on every
- * screen: a screen first captured after a change starts at v2, beside the screens that also have the v1 before it.
- */
-function numbering(screens: Screen[]) {
-  const first = new Map<string, number>();
+/** The versions of the code a round's captures show, oldest first, each by its first capture: v1, v2… are their places. */
+export function codesOf(screens: Screen[]) {
+  const first = new Map<string, Version>();
   for (const version of screens.flatMap(s => s.versions)) {
     const code = codeOf(version);
-    first.set(code, Math.min(first.get(code) ?? Infinity, version.at));
+    if (version.at < (first.get(code)?.at ?? Infinity)) first.set(code, version);
   }
-  const order = [...first].sort((a, b) => a[1] - b[1]).map(([code]) => code);
-  return (version: Version) => order.indexOf(codeOf(version)) + 1;
+  return [...first.values()].sort((a, b) => a.at - b.at);
 }
 
-/** One screen's versions, oldest to newest, left to right; under review, the newest is marked and the row takes the verdict. */
-export function ScreenRow({ ctx, screen, review }: { ctx: Ctx; screen: Screen; review?: boolean }) {
+/**
+ * One screen's versions, oldest to newest, left to right. Under review, the row takes the verdict, its newest version is
+ * marked, and each version of the code is a column across every screen of the round (`codes`), so one number in one place
+ * means the same code on every row; a screen not captured at a version leaves that column's place saying so.
+ */
+export function ScreenRow({ ctx, screen, review, codes }: { ctx: Ctx; screen: Screen; review?: boolean; codes?: Version[] }) {
   const latest = screen.versions.at(-1);
-  const number = numbering(ctx.data.screens);
+  const frame = (version: Version, n: number) => (
+    <Frame key={version.n} target={`screens/${screen.id}/v${version.n}`} title={`v${n}${version.label ? ` · ${version.label}` : ""}`}
+      image={file(ctx.data.project.id, version.image)}
+      badge={review && version === latest ? <span className="badge now">本轮</span> : undefined}
+      selected={review && version === latest}
+      caption={<>
+        <p className="muted">{new Date(version.at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}{version.commit ? ` · ${version.commit}` : ""}</p>
+        {version.note && <p>{version.note}</p>}
+      </>} />
+  );
   return (
-    <div className="screen-row">
+    <div className={`screen-row${codes ? " aligned" : ""}`}>
       <div className="row-head">
         <h3>{screen.title}</h3>
         <span className="muted">{screen.versions.length} 个版本</span>
         {review && <Verdicts ctx={ctx} target={`screens/${screen.id}`} labels={["通过", "打回"]} />}
       </div>
-      <div className="versions">
-        {screen.versions.map((version, i) => (
-          <Fragment key={version.n}>
-            {i > 0 && <span className="arrow">→</span>}
-            <Frame target={`screens/${screen.id}/v${version.n}`} title={`v${number(version)}${version.label ? ` · ${version.label}` : ""}`}
-              image={file(ctx.data.project.id, version.image)}
-              badge={review && version === latest ? <span className="badge now">本轮</span> : undefined}
-              selected={review && version === latest}
-              caption={<>
-                <p className="muted">{new Date(version.at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}{version.commit ? ` · ${version.commit}` : ""}</p>
-                {version.note && <p>{version.note}</p>}
-              </>} />
-          </Fragment>
-        ))}
-      </div>
+      {codes
+        ? codes.map((code, i) => {
+          const version = screen.versions.findLast(v => codeOf(v) === codeOf(code));
+          return version ? frame(version, i + 1) : (
+            <div key={`v${i + 1}`} className="unshot">
+              <span className="ftitle">v{i + 1}{code.label ? ` · ${code.label}` : ""}</span>
+              <p className="muted">这一版没截这个画面</p>
+            </div>
+          );
+        })
+        : (
+          <div className="versions">
+            {screen.versions.map((version, i) => <Fragment key={version.n}>{i > 0 && <span className="arrow">→</span>}{frame(version, version.n)}</Fragment>)}
+          </div>
+        )}
     </div>
   );
 }
