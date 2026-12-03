@@ -39,8 +39,10 @@ description: Put work in front of the person as a page they answer on, instead o
    marks a comment anywhere: a point or a dragged area on a screen, or a note on the empty board. A comment on a screen
    comes with `the marked spot:` (that part of the image, cut out, the mark drawn in red) and `the whole screen:`; open
    both before deciding what to change, because the words alone ("这里太挤") only make sense against the picture.
-5. Act on it, then answer each comment where it was made: `artti reply --to <comment id> "<what you did>"`. A new capture
-   is a new `artti shot` and, for another round, a new `artti new verify`.
+5. Act on it: a new capture is a new `artti shot` and, for another round, a new `artti new verify`. Then answer each
+   comment: `artti reply --to <comment id> --done "<what you did>"`, after the capture that shows it is done. A comment
+   follows its screen onto later versions and rounds, hollow where it was made, until `--done` resolves it; then it shows
+   a tick on the version that was newest when you resolved it. Leave out `--done` when you are asking something back.
 6. When the person passes everything: `artti status passed`.
 
 Evidence that is not a screen (commands run, their output) goes in your report in the terminal, not on the page.
