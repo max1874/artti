@@ -156,6 +156,11 @@ p { margin: 0; }
 .pin.draft { opacity: 0.7; pointer-events: none; }
 .mark { position: absolute; z-index: 1; border: solid var(--pin); border-radius: 4px; background: color-mix(in srgb, var(--pin) 8%, transparent); pointer-events: none; }
 .mark.draft { border-style: dashed; }
+/* A comment from an earlier version, still open: a hollow pin where it was made. Resolved: a green tick. */
+.pin.carried { background: white; color: var(--pin); box-shadow: 0 0 0 2px var(--pin), 0 2px 8px rgba(0, 0, 0, 0.2); }
+.mark.carried { border-style: dashed; background: none; }
+.pin.resolved { background: #12b76a; }
+.mark.resolved { border-color: #12b76a; background: none; }
 .popover {
   position: absolute; z-index: 3; transform-origin: 0 0; width: 300px; line-height: 1.55;
   background: var(--frame); border-radius: 12px; box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgba(0, 0, 0, 0.18);
@@ -165,6 +170,8 @@ p { margin: 0; }
 .conversation p { margin: 4px 0; }
 .conversation time { color: var(--faint); font-size: 12px; margin-left: 8px; }
 .conversation .reply { color: var(--sub); padding-left: 10px; border-left: 2px solid var(--line); }
+.conversation .resolved { color: #12b76a; font-weight: 600; }
+.popover .from { margin: 0 0 4px; font-size: 12px; }
 .conversation .reply b { color: var(--ink); margin-right: 6px; }
 
 .comment-box textarea {

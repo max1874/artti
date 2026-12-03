@@ -36,3 +36,8 @@ Max's verdicts on artti's own interface, newest last.
 - **Asked:** after comparing tools like artti (`docs/similar-tools.md`), whether to mark what changed between versions, as Chromatic and crit do. Max: "做".
 - **Now:** each capture is compared with the screen's previous one, and what changed is boxed in green on it; D or the 改动 button hides the boxes. Rows are matched the way a diff matches lines, so content that only moved down under an inserted line is not boxed. Captures of different sizes say "尺寸和上一版不同，没比较"; an identical one says "和上一版一样".
 - **Known limits:** what was removed is not marked (only the newer capture is drawn on), and a line that scrolled under a fixed fade, such as the top edge of a conversation, is boxed although only its position changed.
+
+## A comment follows its screen until it is resolved (Max, 2026-12-03)
+
+- **Asked:** whether a comment on one version should show on the next, as crit keeps comments on their lines from round to round. Max: "做吧".
+- **Now:** a verify page also shows its screens' comments from earlier rounds, with every reply and resolve to them. An open comment from an earlier version shows on each later one where it was made, a hollow pin and a dashed area, saying "在 v1 上说的" when opened. `artti reply --done` resolves it: a tick on its own version and on the version that was newest when it was resolved, and no longer on the ones between.

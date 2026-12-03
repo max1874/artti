@@ -97,6 +97,17 @@ export function events(dir: string): Event[] {
   });
 }
 
+/**
+ * What other pages said about these screens: their comments on them, and every reply and resolve to those comments or to
+ * `own`, this page's. A screen's comments follow it from round to round, so a later round shows whether each was answered.
+ */
+export function aboutScreens(root: string, slug: string, ids: string[], own: Event[]): Event[] {
+  const others = slugs(root).filter(other => other !== slug).flatMap(other => events(join(pagesDir(root), other)));
+  const comments = others.filter(e => e.kind === "comment" && ids.some(id => e.target?.startsWith(`screens/${id}/`)));
+  const said = new Set([...comments, ...own].filter(e => e.kind === "comment").map(e => e.id));
+  return [...comments, ...others.filter(e => (e.kind === "reply" || e.kind === "resolve") && said.has(e.to!))];
+}
+
 export function append(root: string, slug: string, event: Omit<Event, "id" | "at">) {
   const dir = join(pagesDir(root), safe(slug));
   if (!existsSync(join(dir, "page.json"))) throw new Error(`no page ${slug}`);

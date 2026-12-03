@@ -6,7 +6,7 @@ import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Event } from "./page.ts";
 import { Conflict, type Op } from "./board.ts";
-import { append, board, home, imageTypes, keep, keepView, label, place, write, pagesDir, projectId, projects, read, safe, screen, screens, slugs } from "./store.ts";
+import { aboutScreens, append, board, home, imageTypes, keep, keepView, label, place, write, pagesDir, projectId, projects, read, safe, screen, screens, slugs } from "./store.ts";
 
 export const defaultPort = 7317;
 const web = fileURLToPath(new URL("../web/dist/", import.meta.url));
@@ -161,7 +161,8 @@ export function serve(port = defaultPort) {
           const { page, events } = read(root, slug);
           // A verify page shows its screens with their whole history.
           const shown = page.type === "verify" ? (page.screens ?? []).flatMap(id => screen(root, id) ?? []) : [];
-          return send(response, 200, { project: { id: parts[2], name: label(root) }, slug, page, events, screens: shown,
+          const said = page.type === "verify" ? [...events, ...aboutScreens(root, slug, page.screens ?? [], events)].sort((a, b) => a.at - b.at) : events;
+          return send(response, 200, { project: { id: parts[2], name: label(root) }, slug, page, events: said, screens: shown,
             ...page.type === "whiteboard" && { board: board(root, slug) } });
         }
         return send(response, 404, { error: "not found" });

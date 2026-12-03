@@ -154,10 +154,12 @@ export function Group({ chip, title, note, actions, rows, children }: { chip: st
 }
 
 /** One frame: a header, an image or a page (both as URLs), and the marks on it. */
-export function Frame({ target, title, lead, badge, actions, image, before, html, caption, selected }: {
+export function Frame({ target, title, lead, badge, actions, image, before, carried, html, caption, selected }: {
   target: string; title: string; lead?: ReactNode; badge?: ReactNode; actions?: ReactNode;
   /** `before`: the capture `image` follows, to box what changed. */
   image?: string; before?: string; html?: string; caption?: ReactNode; selected?: boolean;
+  /** Comments made on an earlier version, shown where they were made: open ones, and the ones answered on this one. */
+  carried?: Carried[];
 }) {
   const { tool, marked, setDraft, setOpen } = useContext(Board);
   const changes = useChanges(before, image);
@@ -208,7 +210,7 @@ export function Frame({ target, title, lead, badge, actions, image, before, html
         {html && <iframe src={src} title={title} sandbox="allow-scripts" style={{ pointerEvents: tool === "comment" ? "none" : "auto" }} />}
         {marked && Array.isArray(changes) && changes.map((box, i) =>
           <div key={i} className="change" style={{ left: pos(box.x), top: pos(box.y), width: pos(box.w), height: pos(box.h) }} />)}
-        <Pins target={target} picture={image ? picture : undefined} />
+        <Pins target={target} picture={image ? picture : undefined} carried={carried} />
       </div>
       {caption && <div className="fcaption">{caption}</div>}
       {expanded && src && (
@@ -220,20 +222,30 @@ export function Frame({ target, title, lead, badge, actions, image, before, html
   );
 }
 
+/** A comment shown on a later version than its own, with the name of the version it was made on. */
+type Carried = { comment: Event; from: string };
+
 /** On a frame a spot is a fraction of it; on the board, pixels of the board. */
 const pos = (value: number, px?: boolean) => px ? `${value}px` : `${value * 100}%`;
 
 /** The comments marked on one target, the one being written, and the open one's conversation. */
-function Pins({ target, px, picture }: { target: string; px?: boolean; picture?: RefObject<HTMLImageElement | null> }) {
+function Pins({ target, px, picture, carried = [] }: { target: string; px?: boolean; picture?: RefObject<HTMLImageElement | null>; carried?: Carried[] }) {
   const { z, ctx, draft, setDraft, open, setOpen } = useContext(Board);
-  const pins = ctx.data.events.filter(e => e.kind === "comment" && e.target === target && e.spot);
+  const comments = (on?: string) => ctx.data.events.filter(e => e.kind === "comment" && e.target === on && e.spot);
+  const pins = comments(target);
+  const resolved = new Set(ctx.data.events.filter(e => e.kind === "resolve").map(e => e.to));
   const mine = draft?.target === target ? draft : undefined;
-  const shown = pins.find(pin => pin.id === open);
+  // One comment can show on several versions; only the one clicked opens.
+  const key = (pin: Event) => `${target} ${pin.id}`;
+  const shown = [...pins, ...carried.map(c => c.comment)].find(pin => key(pin) === open);
+  const mark = (pin: Event, n: number, kind?: "carried") => (
+    <Mark key={pin.id} spot={pin.spot!} n={n} z={z} px={px} kind={resolved.has(pin.id) ? "resolved" : kind}
+      onClick={() => { setDraft(undefined); setOpen(open === key(pin) ? undefined : key(pin)); }} />
+  );
   return (
     <>
-      {pins.map((pin, i) => (
-        <Mark key={pin.id} spot={pin.spot!} n={i + 1} z={z} px={px} onClick={() => { setDraft(undefined); setOpen(open === pin.id ? undefined : pin.id); }} />
-      ))}
+      {pins.map((pin, i) => mark(pin, i + 1))}
+      {carried.map(({ comment }) => mark(comment, comments(comment.target).indexOf(comment) + 1, "carried"))}
       {mine && <Mark spot={mine.spot} n={pins.length + 1} z={z} px={px} draft />}
       {mine && !mine.marking && (
         <Popover spot={mine.spot} z={z} px={px}>
@@ -246,6 +258,7 @@ function Pins({ target, px, picture }: { target: string; px?: boolean; picture?:
       )}
       {shown && (
         <Popover spot={shown.spot!} z={z} px={px}>
+          {carried.filter(c => c.comment === shown).map(c => <p key="from" className="muted from">在 {c.from} 上说的</p>)}
           <Conversation ctx={ctx} comment={shown} />
           <button className="quiet close" onClick={() => setOpen(undefined)}>关闭</button>
         </Popover>
@@ -255,13 +268,15 @@ function Pins({ target, px, picture }: { target: string; px?: boolean; picture?:
 }
 
 /** A numbered pin at a point, or at the corner of the area it marks. */
-export function Mark({ spot, n, z, px, draft, onClick }: { spot: Spot; n: number; z: number; px?: boolean; draft?: boolean; onClick?: () => void }) {
+/** `kind`: carried from an earlier version and still open, or resolved. */
+export function Mark({ spot, n, z, px, draft, kind, onClick }: { spot: Spot; n: number; z: number; px?: boolean; draft?: boolean; kind?: "carried" | "resolved"; onClick?: () => void }) {
+  const style = `${draft ? " draft" : ""}${kind ? ` ${kind}` : ""}`;
   return (
     <>
-      {spot.w !== undefined && <span className={`mark${draft ? " draft" : ""}`}
+      {spot.w !== undefined && <span className={`mark${style}`}
         style={{ left: pos(spot.x, px), top: pos(spot.y, px), width: pos(spot.w, px), height: pos(spot.h ?? 0, px), borderWidth: 2 / z }} />}
-      <button className={`pin${draft ? " draft" : ""}`} onClick={onClick}
-        style={{ left: pos(spot.x, px), top: pos(spot.y, px), transform: `translate(-50%, -50%) scale(${1 / z})` }}>{n}</button>
+      <button className={`pin${style}`} onClick={onClick}
+        style={{ left: pos(spot.x, px), top: pos(spot.y, px), transform: `translate(-50%, -50%) scale(${1 / z})` }}>{kind === "resolved" ? "✓" : n}</button>
     </>
   );
 }
@@ -305,6 +320,9 @@ export function Conversation({ ctx, comment }: { ctx: Ctx; comment: Event }) {
       <p>{comment.text}<time>{ago(comment.at)}</time></p>
       {ctx.data.events.filter(e => e.kind === "reply" && e.to === comment.id).map(reply => (
         <p key={reply.id} className="reply"><b>agent</b>{reply.text}<time>{ago(reply.at)}</time></p>
+      ))}
+      {ctx.data.events.filter(e => e.kind === "resolve" && e.to === comment.id).slice(-1).map(done => (
+        <p key={done.id} className="resolved">✓ 已解决<time>{ago(done.at)}</time></p>
       ))}
     </div>
   );
@@ -410,8 +428,21 @@ export function codesOf(screens: Screen[]) {
 export function ScreenRow({ ctx, screen, review, codes }: { ctx: Ctx; screen: Screen; review?: boolean; codes?: Version[] }) {
   const latest = screen.versions.at(-1);
   const image = (version?: Version) => version && file(ctx.data.project.id, version.image);
+  const target = (version: Version) => `screens/${screen.id}/v${version.n}`;
+  const comments = ctx.data.events.filter(e => e.kind === "comment" && e.spot && screen.versions.some(v => target(v) === e.target));
+  const resolves = ctx.data.events.filter(e => e.kind === "resolve");
+  // A comment shows again on every later version until it is resolved, then on the version it was resolved on: the
+  // newest capture of the screen at that moment.
+  const carried = (version: Version) => comments.flatMap(comment => {
+    const from = screen.versions.find(v => target(v) === comment.target)!;
+    const done = resolves.findLast(e => e.to === comment.id);
+    const shows = screen.versions.indexOf(version) > screen.versions.indexOf(from) && (!done || screen.versions.findLast(v => v.at <= done.at) === version);
+    return shows ? [{ comment, from: `v${number(from)}` }] : [];
+  });
+  // On a round, versions are numbered by their column; in the library, by the screen's own count.
+  const number = (version: Version) => codes ? codes.findIndex(code => codeOf(code) === codeOf(version)) + 1 : version.n;
   const frame = (version: Version, n: number) => (
-    <Frame key={version.n} target={`screens/${screen.id}/v${version.n}`} title={`v${n}${version.label ? ` · ${version.label}` : ""}`}
+    <Frame key={version.n} target={target(version)} carried={carried(version)} title={`v${n}${version.label ? ` · ${version.label}` : ""}`}
       image={image(version)} before={image(screen.versions[screen.versions.indexOf(version) - 1])}
       badge={review && version === latest ? <span className="badge now">本轮</span> : undefined}
       selected={review && version === latest}
