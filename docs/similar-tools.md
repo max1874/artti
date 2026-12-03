@@ -19,6 +19,6 @@ and README, not from using them. Claude Code's artifacts are covered in more dep
 - **One number, one state of the work.** v0 and artifacts number the whole thing; artti now numbers a verify page's versions by the code they show and gives each its own column (DESIGN.md, 2026-12-03).
 - **No one else keeps a screen's every version in view.** The review tools compare two: what was accepted and what is new. artti keeps them all by Max's verdict (DESIGN.md, 2026-11-24 and 11-27); that is its own choice, not a gap.
 - **What artti lacks:**
-  - Marking what changed from one version to the next (Chromatic's highlighted pixels, crit's diff).  Tried 2026-12-03 and removed: Max found the marks got in the way (DESIGN.md).
+  - Marking what changed from one version to the next (Chromatic's highlighted pixels, crit's diff). Tried 2026-12-03 and removed: Max found the marks got in the way (DESIGN.md).
   - Carrying a comment onto the next version, so it shows whether the comment was answered (crit). This is short-coming 2 in [claude-artifacts.md](claude-artifacts.md).
 - **What only artti has:** a verdict per screen that `artti wait` hands back to the session, beside a list of what was not verified.
