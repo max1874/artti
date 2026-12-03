@@ -2,6 +2,7 @@
 
 import { Fragment, createContext, type PointerEvent, type ReactNode, type RefObject, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Event, type Loaded, type Screen, type Version, ago, file, say } from "./api.ts";
+import { useChanges } from "./changes.ts";
 
 export type Tool = "move" | "comment";
 type Camera = { x: number; y: number; z: number };
@@ -14,7 +15,7 @@ type Spot = NonNullable<Event["spot"]>;
 type Draft = { target: string; spot: Spot; marking?: boolean };
 
 const Board = createContext<{
-  tool: Tool; z: number; ctx: Ctx;
+  tool: Tool; z: number; ctx: Ctx; marked: boolean;
   draft?: Draft; setDraft: (draft?: Draft) => void; open?: string; setOpen: (id?: string) => void;
 }>(null!);
 
@@ -39,6 +40,8 @@ export function Canvas({ ctx, children, bar, readOnly }: { ctx: Ctx; children: R
   const [tool, setTool] = useState<Tool>("move");
   const [draft, setDraft] = useState<Draft>();
   const [open, setOpen] = useState<string>();
+  // What changed from a screen's previous capture is boxed; D hides the boxes to see the capture bare.
+  const [marked, setMarked] = useState(true);
   // Until the person moves the camera, it keeps its fit as images arrive.
   const touched = useRef(false);
   // Opening, the board fills the width from its top, so frames read at size and the rest is a scroll away; a tall
@@ -81,6 +84,7 @@ export function Canvas({ ctx, children, bar, readOnly }: { ctx: Ctx; children: R
       if (event.target instanceof HTMLElement && event.target.closest("input, textarea")) return;
       if (event.key === "v") setTool("move");
       if (event.key === "c" && !readOnly) setTool("comment");
+      if (event.key === "d") setMarked(m => !m);
       if (event.key === "0" || (event.key === "1" && event.shiftKey)) fitWhole();
       if (event.key === "Escape") { setDraft(undefined); setTool("move"); }
     };
@@ -91,7 +95,7 @@ export function Canvas({ ctx, children, bar, readOnly }: { ctx: Ctx; children: R
 
   const drag = useRef<{ x: number; y: number } | null>(null);
   return (
-    <Board.Provider value={{ tool, z: camera.z, ctx, draft, setDraft, open, setOpen }}>
+    <Board.Provider value={{ tool, z: camera.z, ctx, marked, draft, setDraft, open, setOpen }}>
       <div ref={viewport} className={`viewport ${tool}`}
         onPointerDown={event => {
           if (interactive(event.target)) return;
@@ -126,6 +130,7 @@ export function Canvas({ ctx, children, bar, readOnly }: { ctx: Ctx; children: R
       <div className="tools">
         <button className={tool === "move" ? "on" : ""} title="移动（V）" onClick={() => setTool("move")}>移动</button>
         {!readOnly && <button className={tool === "comment" ? "on" : ""} title="点一下或拖一个框，说这里怎么改（C）" onClick={() => setTool("comment")}>评论</button>}
+        <button className={marked ? "on" : ""} title="框出和上一版不同的地方（D）" onClick={() => setMarked(m => !m)}>改动</button>
         <button title="整块放进屏幕（0）" onClick={fitWhole}>{Math.round(camera.z * 100)}%</button>
       </div>
       {bar}
@@ -149,11 +154,13 @@ export function Group({ chip, title, note, actions, rows, children }: { chip: st
 }
 
 /** One frame: a header, an image or a page (both as URLs), and the marks on it. */
-export function Frame({ target, title, lead, badge, actions, image, html, caption, selected }: {
+export function Frame({ target, title, lead, badge, actions, image, before, html, caption, selected }: {
   target: string; title: string; lead?: ReactNode; badge?: ReactNode; actions?: ReactNode;
-  image?: string; html?: string; caption?: ReactNode; selected?: boolean;
+  /** `before`: the capture `image` follows, to box what changed. */
+  image?: string; before?: string; html?: string; caption?: ReactNode; selected?: boolean;
 }) {
-  const { tool, setDraft, setOpen } = useContext(Board);
+  const { tool, marked, setDraft, setOpen } = useContext(Board);
+  const changes = useChanges(before, image);
   const [width, setWidth] = useState(640);
   const [expanded, setExpanded] = useState(false);
   const body = useRef<HTMLDivElement>(null);
@@ -172,6 +179,8 @@ export function Frame({ target, title, lead, badge, actions, image, html, captio
         {lead}
         <span className="ftitle">{title}</span>
         {badge}
+        {changes === "size" && <span className="muted">尺寸和上一版不同，没比较</span>}
+        {changes?.length === 0 && <span className="muted">和上一版一样</span>}
         <span className="fill" />
         {actions}
         {src && <button className="icon" title="放大" onClick={() => setExpanded(true)}>⤢</button>}
@@ -197,6 +206,8 @@ export function Frame({ target, title, lead, badge, actions, image, html, captio
         }}>
         {image && <img ref={picture} src={src} alt={title} draggable={false} onLoad={e => setWidth(clamp(e.currentTarget.naturalWidth / 2, 280, 900))} />}
         {html && <iframe src={src} title={title} sandbox="allow-scripts" style={{ pointerEvents: tool === "comment" ? "none" : "auto" }} />}
+        {marked && Array.isArray(changes) && changes.map((box, i) =>
+          <div key={i} className="change" style={{ left: pos(box.x), top: pos(box.y), width: pos(box.w), height: pos(box.h) }} />)}
         <Pins target={target} picture={image ? picture : undefined} />
       </div>
       {caption && <div className="fcaption">{caption}</div>}
@@ -398,9 +409,10 @@ export function codesOf(screens: Screen[]) {
  */
 export function ScreenRow({ ctx, screen, review, codes }: { ctx: Ctx; screen: Screen; review?: boolean; codes?: Version[] }) {
   const latest = screen.versions.at(-1);
+  const image = (version?: Version) => version && file(ctx.data.project.id, version.image);
   const frame = (version: Version, n: number) => (
     <Frame key={version.n} target={`screens/${screen.id}/v${version.n}`} title={`v${n}${version.label ? ` · ${version.label}` : ""}`}
-      image={file(ctx.data.project.id, version.image)}
+      image={image(version)} before={image(screen.versions[screen.versions.indexOf(version) - 1])}
       badge={review && version === latest ? <span className="badge now">本轮</span> : undefined}
       selected={review && version === latest}
       caption={<>

@@ -30,3 +30,9 @@ Max's verdicts on artti's own interface, newest last.
 - **Rejected:** "我会默认觉得 v1 就是旧的 v2 就是新的 … 但是你这里 v1 又 == 上面的 v2". Numbering each screen's captures on its own makes one number mean different code a row apart.
 - **Then:** numbering by code still left that v2 in the v1 place; Max: "我觉得一个 v 就有对应的一列". The eye reads place before the label.
 - **Now:** a verify page numbers versions by the code they show (commit and label), oldest first, across all its screens, and gives each its own column on every row; a screen not captured at a version leaves that place with "这一版没截这个画面". The project's screen library keeps each screen's own history, compact.
+
+## What changed is boxed (Max, 2026-12-03)
+
+- **Asked:** after comparing tools like artti (`docs/similar-tools.md`), whether to mark what changed between versions, as Chromatic and crit do. Max: "做".
+- **Now:** each capture is compared with the screen's previous one, and what changed is boxed in green on it; D or the 改动 button hides the boxes. Rows are matched the way a diff matches lines, so content that only moved down under an inserted line is not boxed. Captures of different sizes say "尺寸和上一版不同，没比较"; an identical one says "和上一版一样".
+- **Known limits:** what was removed is not marked (only the newer capture is drawn on), and a line that scrolled under a fixed fade, such as the top edge of a conversation, is boxed although only its position changed.
