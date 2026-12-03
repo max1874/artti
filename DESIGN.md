@@ -34,8 +34,9 @@ Max's verdicts on artti's own interface, newest last.
 ## What changed is boxed (Max, 2026-12-03)
 
 - **Asked:** after comparing tools like artti (`docs/similar-tools.md`), whether to mark what changed between versions, as Chromatic and crit do. Max: "做".
-- **Now:** each capture is compared with the screen's previous one, and what changed is boxed in green on it; D or the 改动 button hides the boxes. Rows are matched the way a diff matches lines, so content that only moved down under an inserted line is not boxed. Captures of different sizes say "尺寸和上一版不同，没比较"; an identical one says "和上一版一样".
+- **Now:** each capture is compared with the screen's previous one, and what changed was boxed in green on it (see below for what replaced the boxes). Rows are matched the way a diff matches lines, so content that only moved down under an inserted line is not boxed. Captures of different sizes say "尺寸和上一版不同，没比较"; an identical one says "和上一版一样".
 - **Then (same day):** on the round comparing A and B, two dark captures taken hours apart differed in their whole window tint (32,31,31 against 28,29,31) and half their rows, and the one box covered the frame. Colours now lose their lowest bits before comparing, and boxes that would cover more than half a capture are dropped for "和上一版差别太大，没框".
+- **Then (same day):** Max, of the green boxes on the A/B round: "这个框反而影响了看视觉说实话". A change is now a green bar in the margin left of the capture, at the rows that changed, and nothing is drawn on the capture; with nothing covering it, the D key and the 改动 button went.
 - **Known limits:** what was removed is not marked (only the newer capture is drawn on), and a line that scrolled under a fixed fade, such as the top edge of a conversation, is boxed although only its position changed.
 
 ## A comment follows its screen until it is resolved (Max, 2026-12-03)

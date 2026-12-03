@@ -15,7 +15,7 @@ type Spot = NonNullable<Event["spot"]>;
 type Draft = { target: string; spot: Spot; marking?: boolean };
 
 const Board = createContext<{
-  tool: Tool; z: number; ctx: Ctx; marked: boolean;
+  tool: Tool; z: number; ctx: Ctx;
   draft?: Draft; setDraft: (draft?: Draft) => void; open?: string; setOpen: (id?: string) => void;
 }>(null!);
 
@@ -40,8 +40,6 @@ export function Canvas({ ctx, children, bar, readOnly }: { ctx: Ctx; children: R
   const [tool, setTool] = useState<Tool>("move");
   const [draft, setDraft] = useState<Draft>();
   const [open, setOpen] = useState<string>();
-  // What changed from a screen's previous capture is boxed; D hides the boxes to see the capture bare.
-  const [marked, setMarked] = useState(true);
   // Until the person moves the camera, it keeps its fit as images arrive.
   const touched = useRef(false);
   // Opening, the board fills the width from its top, so frames read at size and the rest is a scroll away; a tall
@@ -84,7 +82,6 @@ export function Canvas({ ctx, children, bar, readOnly }: { ctx: Ctx; children: R
       if (event.target instanceof HTMLElement && event.target.closest("input, textarea")) return;
       if (event.key === "v") setTool("move");
       if (event.key === "c" && !readOnly) setTool("comment");
-      if (event.key === "d") setMarked(m => !m);
       if (event.key === "0" || (event.key === "1" && event.shiftKey)) fitWhole();
       if (event.key === "Escape") { setDraft(undefined); setTool("move"); }
     };
@@ -95,7 +92,7 @@ export function Canvas({ ctx, children, bar, readOnly }: { ctx: Ctx; children: R
 
   const drag = useRef<{ x: number; y: number } | null>(null);
   return (
-    <Board.Provider value={{ tool, z: camera.z, ctx, marked, draft, setDraft, open, setOpen }}>
+    <Board.Provider value={{ tool, z: camera.z, ctx, draft, setDraft, open, setOpen }}>
       <div ref={viewport} className={`viewport ${tool}`}
         onPointerDown={event => {
           if (interactive(event.target)) return;
@@ -130,7 +127,6 @@ export function Canvas({ ctx, children, bar, readOnly }: { ctx: Ctx; children: R
       <div className="tools">
         <button className={tool === "move" ? "on" : ""} title="移动（V）" onClick={() => setTool("move")}>移动</button>
         {!readOnly && <button className={tool === "comment" ? "on" : ""} title="点一下或拖一个框，说这里怎么改（C）" onClick={() => setTool("comment")}>评论</button>}
-        <button className={marked ? "on" : ""} title="框出和上一版不同的地方（D）" onClick={() => setMarked(m => !m)}>改动</button>
         <button title="整块放进屏幕（0）" onClick={fitWhole}>{Math.round(camera.z * 100)}%</button>
       </div>
       {bar}
@@ -156,12 +152,12 @@ export function Group({ chip, title, note, actions, rows, children }: { chip: st
 /** One frame: a header, an image or a page (both as URLs), and the marks on it. */
 export function Frame({ target, title, lead, badge, actions, image, before, carried, html, caption, selected }: {
   target: string; title: string; lead?: ReactNode; badge?: ReactNode; actions?: ReactNode;
-  /** `before`: the capture `image` follows, to box what changed. */
+  /** `before`: the capture `image` follows, to mark what changed. */
   image?: string; before?: string; html?: string; caption?: ReactNode; selected?: boolean;
   /** Comments made on an earlier version, shown where they were made: open ones, and the ones answered on this one. */
   carried?: Carried[];
 }) {
-  const { tool, marked, setDraft, setOpen } = useContext(Board);
+  const { tool, setDraft, setOpen } = useContext(Board);
   const changes = useChanges(before, image);
   const [width, setWidth] = useState(640);
   const [expanded, setExpanded] = useState(false);
@@ -209,8 +205,8 @@ export function Frame({ target, title, lead, badge, actions, image, before, carr
         }}>
         {image && <img ref={picture} src={src} alt={title} draggable={false} onLoad={e => setWidth(clamp(e.currentTarget.naturalWidth / 2, 280, 900))} />}
         {html && <iframe src={src} title={title} sandbox="allow-scripts" style={{ pointerEvents: tool === "comment" ? "none" : "auto" }} />}
-        {marked && Array.isArray(changes) && changes.map((box, i) =>
-          <div key={i} className="change" style={{ left: pos(box.x), top: pos(box.y), width: pos(box.w), height: pos(box.h) }} />)}
+        {/* Beside the capture, not on it, so the picture stays as it is to look at. */}
+        {Array.isArray(changes) && changes.map((box, i) => <div key={i} className="change" style={{ top: pos(box.y), height: pos(box.h) }} />)}
         <Pins target={target} picture={image ? picture : undefined} carried={carried} />
       </div>
       {caption && <div className="fcaption">{caption}</div>}
