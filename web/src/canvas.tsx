@@ -182,6 +182,7 @@ export function Frame({ target, title, lead, badge, actions, image, before, carr
         <span className="ftitle">{title}</span>
         {badge}
         {changes === "size" && <span className="muted">尺寸和上一版不同，没比较</span>}
+        {changes === "most" && <span className="muted">和上一版差别太大，没框</span>}
         {changes?.length === 0 && <span className="muted">和上一版一样</span>}
         <span className="fill" />
         {actions}

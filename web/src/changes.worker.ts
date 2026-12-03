@@ -1,10 +1,14 @@
 // Where a screen's capture changed from the one before it. Rows of pixels are compared the way a diff compares lines, so
 // what only moved up or down (pushed by a line above it, or scrolled) is not marked; columns the same from top to bottom
-// in both captures (a sidebar) are left out, so they neither hide nor widen a change.
+// in both captures (a sidebar) are left out, so they neither hide nor widen a change. Colours are compared without their
+// lowest bits: a translucent sidebar shows the desktop behind it, which shifts a little between captures.
 
 export type Box = { x: number; y: number; w: number; h: number };
-/** Boxes as fractions of the newer capture; "size" when the two captures differ in size and cannot be compared. */
-export type Changes = Box[] | "size";
+/**
+ * Boxes as fractions of the newer capture; "size" when the two differ in size and cannot be compared, "most" when the
+ * boxes would cover most of it and so point at nothing.
+ */
+export type Changes = Box[] | "size" | "most";
 
 type Picture = { w: number; h: number; px: Uint32Array };
 
@@ -13,7 +17,9 @@ async function picture(url: string): Promise<Picture> {
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   const g = canvas.getContext("2d")!;
   g.drawImage(bitmap, 0, 0);
-  return { w: bitmap.width, h: bitmap.height, px: new Uint32Array(g.getImageData(0, 0, bitmap.width, bitmap.height).data.buffer) };
+  const px = new Uint32Array(g.getImageData(0, 0, bitmap.width, bitmap.height).data.buffer);
+  for (let i = 0; i < px.length; i++) px[i] &= 0xf0f0f0f0;
+  return { w: bitmap.width, h: bitmap.height, px };
 }
 
 function compare(a: Picture, b: Picture): Changes {
@@ -68,7 +74,7 @@ function compare(a: Picture, b: Picture): Changes {
     boxes.push({ x: x0 / w, y: y0 / h, w: (x1 - x0) / w, h: (y1 - y0) / h });
     y = end;
   }
-  return boxes;
+  return boxes.reduce((area, box) => area + box.w * box.h, 0) > 0.5 ? "most" : boxes;
 }
 
 onmessage = async ({ data }: MessageEvent<{ id: number; before: string; after: string }>) => {
