@@ -175,7 +175,7 @@ p { margin: 0; }
 
 .quiet { border: 0; background: none; color: var(--sub); padding: 2px 0; font-size: 13px; }
 .quiet:hover { color: var(--ink); }
-.primary { border: 0; border-radius: 999px; background: var(--accent); color: var(--on-accent); padding: 7px 18px; font-weight: 600; font-size: 14px; }
+.primary { border: 0; border-radius: 999px; background: var(--accent); color: var(--on-accent); padding: 7px 18px; font-weight: 600; font-size: 14px; white-space: nowrap; }
 .primary.small { border-radius: 8px; padding: 3px 12px; font-size: 13px; }
 .primary:disabled { opacity: 0.3; cursor: default; }
 

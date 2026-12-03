@@ -39,15 +39,19 @@ export function Canvas({ ctx, children, bar, readOnly }: { ctx: Ctx; children: R
   const [tool, setTool] = useState<Tool>("move");
   const [draft, setDraft] = useState<Draft>();
   const [open, setOpen] = useState<string>();
-  // Until the person moves the camera, it keeps the whole board in view as images arrive.
+  // Until the person moves the camera, it keeps its fit as images arrive.
   const touched = useRef(false);
+  // Opening, the board fills the width from its top, so frames read at size and the rest is a scroll away; a tall
+  // board fitted whole opened at 16% (Max, 2026-12-03: "每次都需要手动放大"). 0 fits the whole board.
+  const whole = useRef(false);
 
   const fit = () => {
     const view = viewport.current!.getBoundingClientRect();
     const w = world.current!.scrollWidth, h = world.current!.scrollHeight;
-    const z = clamp(Math.min((view.width - 96) / w, (view.height - 170) / h), 0.1, 1);
-    setCamera({ z, x: (view.width - w * z) / 2, y: 76 + Math.max(0, (view.height - 170 - h * z) / 2) });
+    const z = clamp(Math.min((view.width - 96) / w, whole.current ? (view.height - 170) / h : 1), 0.1, 1);
+    setCamera({ z, x: (view.width - w * z) / 2, y: 76 + (whole.current ? Math.max(0, (view.height - 170 - h * z) / 2) : 0) });
   };
+  const fitWhole = () => { touched.current = false; whole.current = true; fit(); };
 
   useLayoutEffect(() => {
     fit();
@@ -77,7 +81,7 @@ export function Canvas({ ctx, children, bar, readOnly }: { ctx: Ctx; children: R
       if (event.target instanceof HTMLElement && event.target.closest("input, textarea")) return;
       if (event.key === "v") setTool("move");
       if (event.key === "c" && !readOnly) setTool("comment");
-      if (event.key === "0" || (event.key === "1" && event.shiftKey)) { touched.current = false; fit(); }
+      if (event.key === "0" || (event.key === "1" && event.shiftKey)) fitWhole();
       if (event.key === "Escape") { setDraft(undefined); setTool("move"); }
     };
     element.addEventListener("wheel", wheel, { passive: false });
@@ -122,7 +126,7 @@ export function Canvas({ ctx, children, bar, readOnly }: { ctx: Ctx; children: R
       <div className="tools">
         <button className={tool === "move" ? "on" : ""} title="移动（V）" onClick={() => setTool("move")}>移动</button>
         {!readOnly && <button className={tool === "comment" ? "on" : ""} title="点一下或拖一个框，说这里怎么改（C）" onClick={() => setTool("comment")}>评论</button>}
-        <button title="整块放进屏幕（0）" onClick={() => { touched.current = false; fit(); }}>{Math.round(camera.z * 100)}%</button>
+        <button title="整块放进屏幕（0）" onClick={fitWhole}>{Math.round(camera.z * 100)}%</button>
       </div>
       {bar}
     </Board.Provider>

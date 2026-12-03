@@ -17,3 +17,9 @@ Max's verdicts on artti's own interface, newest last.
 - **Shown:** the verify page "Dou UI 重写：划线，已装到两台 Mac" (dou-agent), seven screens as rows of 1 to 8 versions each, the newest at the right end of its row with a small "本轮" badge, zoomed to fit.
 - **Rejected:** having to hunt for it. Max: "给用户的第一感觉是要去找，最新的 version 是哪个". Rows of different lengths put the newest at a different place on every row, the badge is unreadable at fit zoom, and versions from an abandoned direction weigh as much as the one under review.
 - **Still wanted:** every version stays visible (the 2026-11-24 verdict above). The fix is where the newest sits and how it reads, not hiding the history. No layout chosen yet.
+
+## A page opens readable (Max, 2026-12-03)
+
+- **Shown:** the verify page "做事过程收成一行（Orca 第 1 项，重排）" (dou-agent), six screens stacked, fitted whole into the window at 16%.
+- **Rejected:** "每次都需要手动放大". Fitting a tall board whole shrinks every frame below reading size.
+- **Now:** a page opens fitted to its width from its top (57% in a 1130-point window for two Mac frames side by side) and scrolls down; 0 or the zoom button still fits the whole board.
