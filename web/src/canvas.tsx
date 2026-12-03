@@ -2,7 +2,6 @@
 
 import { Fragment, createContext, type PointerEvent, type ReactNode, type RefObject, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Event, type Loaded, type Screen, type Version, ago, file, say } from "./api.ts";
-import { useChanges } from "./changes.ts";
 
 export type Tool = "move" | "comment";
 type Camera = { x: number; y: number; z: number };
@@ -150,15 +149,13 @@ export function Group({ chip, title, note, actions, rows, children }: { chip: st
 }
 
 /** One frame: a header, an image or a page (both as URLs), and the marks on it. */
-export function Frame({ target, title, lead, badge, actions, image, before, carried, html, caption, selected }: {
+export function Frame({ target, title, lead, badge, actions, image, carried, html, caption, selected }: {
   target: string; title: string; lead?: ReactNode; badge?: ReactNode; actions?: ReactNode;
-  /** `before`: the capture `image` follows, to mark what changed. */
-  image?: string; before?: string; html?: string; caption?: ReactNode; selected?: boolean;
+  image?: string; html?: string; caption?: ReactNode; selected?: boolean;
   /** Comments made on an earlier version, shown where they were made: open ones, and the ones answered on this one. */
   carried?: Carried[];
 }) {
   const { tool, setDraft, setOpen } = useContext(Board);
-  const changes = useChanges(before, image);
   const [width, setWidth] = useState(640);
   const [expanded, setExpanded] = useState(false);
   const body = useRef<HTMLDivElement>(null);
@@ -177,9 +174,6 @@ export function Frame({ target, title, lead, badge, actions, image, before, carr
         {lead}
         <span className="ftitle">{title}</span>
         {badge}
-        {changes === "size" && <span className="muted">尺寸和上一版不同，没比较</span>}
-        {changes === "most" && <span className="muted">和上一版差别太大，没框</span>}
-        {changes?.length === 0 && <span className="muted">和上一版一样</span>}
         <span className="fill" />
         {actions}
         {src && <button className="icon" title="放大" onClick={() => setExpanded(true)}>⤢</button>}
@@ -205,8 +199,6 @@ export function Frame({ target, title, lead, badge, actions, image, before, carr
         }}>
         {image && <img ref={picture} src={src} alt={title} draggable={false} onLoad={e => setWidth(clamp(e.currentTarget.naturalWidth / 2, 280, 900))} />}
         {html && <iframe src={src} title={title} sandbox="allow-scripts" style={{ pointerEvents: tool === "comment" ? "none" : "auto" }} />}
-        {/* Beside the capture, not on it, so the picture stays as it is to look at. */}
-        {Array.isArray(changes) && changes.map((box, i) => <div key={i} className="change" style={{ top: pos(box.y), height: pos(box.h) }} />)}
         <Pins target={target} picture={image ? picture : undefined} carried={carried} />
       </div>
       {caption && <div className="fcaption">{caption}</div>}
@@ -440,7 +432,7 @@ export function ScreenRow({ ctx, screen, review, codes }: { ctx: Ctx; screen: Sc
   const number = (version: Version) => codes ? codes.findIndex(code => codeOf(code) === codeOf(version)) + 1 : version.n;
   const frame = (version: Version, n: number) => (
     <Frame key={version.n} target={target(version)} carried={carried(version)} title={`v${n}${version.label ? ` · ${version.label}` : ""}`}
-      image={image(version)} before={image(screen.versions[screen.versions.indexOf(version) - 1])}
+      image={image(version)}
       badge={review && version === latest ? <span className="badge now">本轮</span> : undefined}
       selected={review && version === latest}
       caption={<>

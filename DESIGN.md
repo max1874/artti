@@ -31,13 +31,11 @@ Max's verdicts on artti's own interface, newest last.
 - **Then:** numbering by code still left that v2 in the v1 place; Max: "我觉得一个 v 就有对应的一列". The eye reads place before the label.
 - **Now:** a verify page numbers versions by the code they show (commit and label), oldest first, across all its screens, and gives each its own column on every row; a screen not captured at a version leaves that place with "这一版没截这个画面". The project's screen library keeps each screen's own history, compact.
 
-## What changed is boxed (Max, 2026-12-03)
+## Versions side by side, nothing marked on them (Max, 2026-12-03)
 
-- **Asked:** after comparing tools like artti (`docs/similar-tools.md`), whether to mark what changed between versions, as Chromatic and crit do. Max: "做".
-- **Now:** each capture is compared with the screen's previous one, and what changed was boxed in green on it (see below for what replaced the boxes). Rows are matched the way a diff matches lines, so content that only moved down under an inserted line is not boxed. Captures of different sizes say "尺寸和上一版不同，没比较"; an identical one says "和上一版一样".
-- **Then (same day):** on the round comparing A and B, two dark captures taken hours apart differed in their whole window tint (32,31,31 against 28,29,31) and half their rows, and the one box covered the frame. Colours now lose their lowest bits before comparing, and boxes that would cover more than half a capture are dropped for "和上一版差别太大，没框".
-- **Then (same day):** Max, of the green boxes on the A/B round: "这个框反而影响了看视觉说实话". A change is now a green bar in the margin left of the capture, at the rows that changed, and nothing is drawn on the capture; with nothing covering it, the D key and the 改动 button went.
-- **Known limits:** what was removed is not marked (only the newer capture is drawn on), and a line that scrolled under a fixed fade, such as the top edge of a conversation, is boxed although only its position changed.
+- **Tried and removed the same day:** after the tool comparison (`docs/similar-tools.md`) Max said "做" to marking what changed between versions, as Chromatic and crit do. Green boxes on the capture: "这个框反而影响了看视觉说实话". A green bar beside it instead: "感觉也没必要".
+- **Now:** a capture is shown as it is. The columns already put each version next to the one before it, and the person compares them by looking; nothing is computed or drawn between them.
+- **Why it failed besides:** the pixel comparison boxed lines that only scrolled under a fade, and two captures hours apart differed in window tint across half their rows.
 
 ## A comment follows its screen until it is resolved (Max, 2026-12-03)
 
