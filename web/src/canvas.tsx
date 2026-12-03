@@ -1,7 +1,7 @@
 // The artboard: a canvas you pan and zoom, frames on it, marks anywhere on it, and the bar that sends the round back.
 
 import { Fragment, createContext, type PointerEvent, type ReactNode, type RefObject, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type Event, type Loaded, type Screen, ago, file, say } from "./api.ts";
+import { type Event, type Loaded, type Screen, type Version, ago, file, say } from "./api.ts";
 
 export type Tool = "move" | "comment";
 type Camera = { x: number; y: number; z: number };
@@ -378,9 +378,27 @@ export function RoundBar({ ctx, progress, ready }: { ctx: Ctx; progress: string;
   );
 }
 
+/** The code a capture shows: its commit, and its label, which tells apart captures of uncommitted work at one commit. */
+const codeOf = (version: Version) => `${version.commit ?? ""}\n${version.label ?? ""}`;
+
+/**
+ * Numbers a page's versions by the code they show, oldest first, so one number means one version of the code on every
+ * screen: a screen first captured after a change starts at v2, beside the screens that also have the v1 before it.
+ */
+function numbering(screens: Screen[]) {
+  const first = new Map<string, number>();
+  for (const version of screens.flatMap(s => s.versions)) {
+    const code = codeOf(version);
+    first.set(code, Math.min(first.get(code) ?? Infinity, version.at));
+  }
+  const order = [...first].sort((a, b) => a[1] - b[1]).map(([code]) => code);
+  return (version: Version) => order.indexOf(codeOf(version)) + 1;
+}
+
 /** One screen's versions, oldest to newest, left to right; under review, the newest is marked and the row takes the verdict. */
 export function ScreenRow({ ctx, screen, review }: { ctx: Ctx; screen: Screen; review?: boolean }) {
   const latest = screen.versions.at(-1);
+  const number = numbering(ctx.data.screens);
   return (
     <div className="screen-row">
       <div className="row-head">
@@ -392,7 +410,7 @@ export function ScreenRow({ ctx, screen, review }: { ctx: Ctx; screen: Screen; r
         {screen.versions.map((version, i) => (
           <Fragment key={version.n}>
             {i > 0 && <span className="arrow">→</span>}
-            <Frame target={`screens/${screen.id}/v${version.n}`} title={`v${version.n}${version.label ? ` · ${version.label}` : ""}`}
+            <Frame target={`screens/${screen.id}/v${version.n}`} title={`v${number(version)}${version.label ? ` · ${version.label}` : ""}`}
               image={file(ctx.data.project.id, version.image)}
               badge={review && version === latest ? <span className="badge now">本轮</span> : undefined}
               selected={review && version === latest}
