@@ -23,3 +23,9 @@ Max's verdicts on artti's own interface, newest last.
 - **Shown:** the verify page "做事过程收成一行（Orca 第 1 项，重排）" (dou-agent), six screens stacked, fitted whole into the window at 16%.
 - **Rejected:** "每次都需要手动放大". Fitting a tall board whole shrinks every frame below reading size.
 - **Now:** a page opens fitted to its width from its top (57% in a 1130-point window for two Mac frames side by side) and scrolls down; 0 or the zoom button still fits the whole board.
+
+## One number is one version of the code (Max, 2026-12-03)
+
+- **Shown:** the same page, where "Mac 对话" ran v1 改前 → v2 做了几秒 and "Mac 点开最后一条", captured only after the change, showed that same code as v1.
+- **Rejected:** "我会默认觉得 v1 就是旧的 v2 就是新的 … 但是你这里 v1 又 == 上面的 v2". Numbering each screen's captures on its own makes one number mean different code a row apart.
+- **Now:** a page numbers versions by the code they show (commit and label), oldest first, across all its screens; a screen first captured after the change starts at v2.
